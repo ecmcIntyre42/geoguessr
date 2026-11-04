@@ -37,5 +37,7 @@ if uploaded_file:
                 st.error(f"Analysis failed: {e}")
 
 if "country" in st.session_state:
+    data = {"country": st.session_state["country"]}
     st.subheader("AI Prediction")
-    st.success(f"🌎 Country: {st.session_state['country']}")
+    # st.success(f"🌎 Country: {st.session_state['country']}")
+    st.success(f"🌎 Country: {data['country'].replace('COUNTRY:', '').strip()}")
