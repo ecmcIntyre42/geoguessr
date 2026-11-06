@@ -36,7 +36,7 @@ Consider any useful geographic clues visible in the image, including:
 - Vegetation and crops
 - Architecture and buildings
 - Geological features and topography
-- Google Street View coverage and known GeoGuessr locations and coverage
+- Google Street View coverage and known GeoGuessr locations
 
 TEXT AND SIGN ANALYSIS:
 - Only interpret text that is clearly legible in the screenshot.
