@@ -1,9 +1,8 @@
-
 import streamlit as st
 import folium
 
 from streamlit_folium import st_folium
-from groq_client2 import analyze_image
+from groq_client3 import analyze_image
 
 
 # --------------------------------------------------

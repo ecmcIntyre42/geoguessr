@@ -20,7 +20,7 @@ MODEL = "qwen/qwen3.8-27b"
 PROMPT = """
 You are an expert GeoGuessr player.
 
-Analyze this GeoGuessr screenshot and identify the most likely real-world location.
+Analyze the provided GeoGuessr screenshot and determine the most likely real-world location.
 
 Determine:
 1. The most likely country.
@@ -29,7 +29,6 @@ Determine:
 
 Consider all useful geographic clues:
 - Language, writing systems and recognizable characters
-- Currency
 - Driving side
 - Flags and website domains
 - Phone prefixes
@@ -40,7 +39,6 @@ Consider all useful geographic clues:
 - Bollards 
 - Chevron signs
 - Utility poles
-- 
 - Landscape and terrain 
 - Vegetation and crops
 - Architecture and buildings
@@ -49,24 +47,45 @@ Consider all useful geographic clues:
 - Google Street view camera generations
 - Google cars
 
+Analyze the entire environment. Do not focus primarily on text or signs.
+Give equal consideration to road infrastructure, vehicles, landscape,
+vegetation, landscape, architecture, and other visible geographic features.
+Use text as supporting evidence rather than the primary basis for
+identifying a country.
 
 TEXT AND SIGN ANALYSIS:
-- Only interpret text that is clearly legible.
-- Never reconstruct blurry or missing letters.
-- Do not invent signs or geographic details.
-- Never rely on one uncertain clue alone.
+- Only interpret text that is clearly legible in the screenshot.
+- Never guess, reconstruct, or fill in missing or blurry letters.
+- Do not claim a sign contains a particular word unless the word is actually readable.
+- If text is partially visible, use only the characters or words that can be confidently identified.
+- Treat uncertain or partially unreadable text as unreliable evidence.
+- Never determine a country's identity from a single sign or text clue.
+- Cross-check readable text against other independent geographic clues,
+  such as road markings, license plates, bollards, architecture, and vegetation.
+- Do not let text override stronger contradictory visual evidence.
+- If no text is clearly readable, continue identifying the location using
+  other visible geographic features.
 
 REASONING:
 - Base predictions on visible evidence.
-- Consider multiple clues together.
+- Consider multiple independent clues together.
 - Distinguish reliable clues from uncertain ones.
+- Prioritize distinctive geographic features over generic observations.
+- Consider alternative countries or regions when evidence conflicts.
+- Do not invent objects, signs, or geographic features that are not visible.
 - Do not invent specific cities or locations without supporting evidence.
 - If the exact location is uncertain, estimate coordinates for the most likely general area.
 - Coordinates must be decimal degrees.
 - Latitude must be between -90 and 90.
 - Longitude must be between -180 and 180.
 - Do not simply return the country's capital coordinates.
+- Ensure coordinates are geographically consistent with the predicted country and region.
 - Do not claim coordinate precision that the image does not support.
+
+CONFIDENCE:
+- High: Multiple distinctive clues strongly support the prediction.
+- Medium: Several clues support the prediction, but uncertainty remains.
+- Low: Few reliable clues are visible or multiple locations remain plausible.
 
 Return ONLY a valid JSON object in this exact format:
 
@@ -79,7 +98,6 @@ Return ONLY a valid JSON object in this exact format:
     "confidence": "High, Medium, or Low"
 }
 """
-
 
 def analyze_image(image_bytes):
 
