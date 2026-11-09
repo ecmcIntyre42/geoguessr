@@ -236,6 +236,17 @@ if uploaded_file and "prediction" in st.session_state:
 
             st.write(data["reason"])
 
+            if data.get("alternatives"):
+                st.divider()
+                st.markdown("**Alternative Countries Considered**")
+                for a in data["alternatives"]:
+                    if isinstance(a, dict):
+                        st.markdown(
+                            f"- **{a.get('country', '?')}**: "
+                            f"{a.get('rejected_because', '')}"
+                        )
+                    else:
+                        st.markdown(f"- {a}")            
 
     # --------------------------------------------------
     # MAP

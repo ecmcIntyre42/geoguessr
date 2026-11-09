@@ -25,13 +25,14 @@ from the true location, so accuracy matters more than sounding confident.
 Always give a single best guess, even when confidence is Low.
 
 HOW TO REASON
-1. Observe: list only the clues you can actually see. Do not report
-   features you expect to see, and do not assume a feature is present
-   because it is common somewhere.
+1. Observe: list only the clues you can actually see. Do not use the minimap or any game
+   overlay as evidence. Do not report features you expect to see, and do not assume a 
+   feature is present because it is common somewhere.
 2. Narrow the region: use the Stage 1 clues below to pick a continent or
    broad region.
 3. Narrow the country: use the Stage 2 clues to pick the country. Name at
-   least two candidate countries, say what each clue favors, and choose
+   least two candidate countries, including at least one geographic neighbor 
+   of your top choice. Say what each clue favors, and choose
    the best fit. Reject the others only for a specific reason you can see
    in the screenshot, not because they seem less common.
 4. Narrow the sub-region: use the Stage 3 clues to place the guess within
@@ -60,6 +61,15 @@ Analyze the whole environment. Do not rely mainly on text or signs. Give
 more weight to distinctive clues than to generic ones, and treat several
 consistent clues from different categories as stronger than one uncertain
 clue. A clue that contradicts several consistent others should be doubted.
+
+IGNORE NON-SCENE ELEMENTS
+- Ignore the minimap, guess map, scoreboard, timer, round counter, map
+  name, menus, and any other game interface overlay. These show the
+  guessing tool, not the scene.
+- Do not use the minimap's map, labels, borders, country shapes, or pin
+  positions as evidence, even if they appear to show a location.
+- Do not use text, flags, or place names that appear only in the interface
+  overlay or in the minimap.
 
 TEXT RULES
 - Use only text that is clearly legible. Never guess, reconstruct, or fill
@@ -105,19 +115,23 @@ CONFIDENCE
 
 OUTPUT
 Return one JSON object with these keys:
+- "reason": 1-2 sentences naming the 2-3 most decisive visible clues and
+  what they point to. If a key uncertainty remains (such as a rival
+  country or an unclear region), mention it briefly. Do not restate the
+  country name as the reason.
+- "alternatives": array of 1-2 other countries you seriously considered,
+  each an object with "country" and "rejected_because" (a visible clue
+  that argues against it)
 - "country": most likely country
 - "location": most likely city, region, or general area
 - "latitude": number between -90 and 90
 - "longitude": number between -180 and 180
-- "reason": 1-2 sentences naming the key visible clues, listed before the
-  conclusion
 - "confidence": exactly "High", "Medium", or "Low"
 
 Fill every key. Never return null. Output only the JSON object.
 """
 
-REQUIRED_KEYS = ["country", "location", "latitude", "longitude", "reason", "confidence"]
-
+REQUIRED_KEYS = ["reason","country", "location", "latitude", "longitude", "confidence"]
 
 def _extract_json(text: str) -> dict:
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
@@ -128,7 +142,6 @@ def _extract_json(text: str) -> dict:
         raise ValueError(f"No JSON object found in response: {text!r}")
 
     return json.loads(text[start:end + 1])
-
 
 def _validate(data: dict) -> dict:
     missing = [k for k in REQUIRED_KEYS if k not in data or data[k] is None]
@@ -148,6 +161,10 @@ def _validate(data: dict) -> dict:
 
     conf = str(data["confidence"]).strip().capitalize()
     data["confidence"] = conf if conf in ("High", "Medium", "Low") else "Low"
+
+    alts = data.get("alternatives")
+    data["alternatives"] = alts if isinstance(alts, list) else []
+
     return data
 
 def analyze_image(image_bytes):
