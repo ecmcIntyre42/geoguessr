@@ -2,6 +2,7 @@ import os
 import time
 import base64
 import json
+import re
 
 from dotenv import load_dotenv
 from groq import Groq
@@ -29,8 +30,10 @@ HOW TO REASON
    because it is common somewhere.
 2. Narrow the region: use the Stage 1 clues below to pick a continent or
    broad region.
-3. Narrow the country: use the Stage 2 clues to pick the country. Consider
-   at least two candidate countries before choosing one.
+3. Narrow the country: use the Stage 2 clues to pick the country. Name at
+   least two candidate countries, say what each clue favors, and choose
+   the best fit. Reject the others only for a specific reason you can see
+   in the screenshot, not because they seem less common.
 4. Narrow the sub-region: use the Stage 3 clues to place the guess within
    the country.
 5. Test your guess: name the single clue that would most contradict it and
@@ -113,6 +116,40 @@ Return one JSON object with these keys:
 Fill every key. Never return null. Output only the JSON object.
 """
 
+REQUIRED_KEYS = ["country", "location", "latitude", "longitude", "reason", "confidence"]
+
+
+def _extract_json(text: str) -> dict:
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    text = text.replace("```json", "").replace("```", "").strip()
+
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        raise ValueError(f"No JSON object found in response: {text!r}")
+
+    return json.loads(text[start:end + 1])
+
+
+def _validate(data: dict) -> dict:
+    missing = [k for k in REQUIRED_KEYS if k not in data or data[k] is None]
+    if missing:
+        raise ValueError(f"Response missing fields: {', '.join(missing)}")
+
+    latitude = float(data["latitude"])
+    longitude = float(data["longitude"])
+
+    if not (-90 <= latitude <= 90):
+        raise ValueError("Invalid latitude returned by Groq.")
+    if not (-180 <= longitude <= 180):
+        raise ValueError("Invalid longitude returned by Groq.")
+
+    data["latitude"] = latitude
+    data["longitude"] = longitude
+
+    conf = str(data["confidence"]).strip().capitalize()
+    data["confidence"] = conf if conf in ("High", "Medium", "Low") else "Low"
+    return data
+
 def analyze_image(image_bytes):
 
     start = time.time()
@@ -126,60 +163,46 @@ def analyze_image(image_bytes):
     else:
         mime_type = "image/jpeg"
 
-    response = client.chat.completions.create(
+    request = dict(
         model=MODEL,
         messages=[
             {
                 "role": "user",
                 "content": [
-                    {
-                        "type": "text",
-                        "text": PROMPT
-                    },
+                    {"type": "text", "text": PROMPT},
                     {
                         "type": "image_url",
-                        "image_url": {
-                            "url": f"data:{mime_type};base64,{image_base64}"
-                        }
-                    }
-                ]
+                        "image_url": {"url": f"data:{mime_type};base64,{image_base64}"},
+                    },
+                ],
             }
         ],
         temperature=0,
-        max_completion_tokens=2000,
-        reasoning_effort="medium"
+        max_completion_tokens=3000,
+        reasoning_effort="medium",
     )
 
-    result = response.choices[0].message.content.strip()
+    # One retry for transient API errors
+    try:
+        response = client.chat.completions.create(**request)
+    except Exception:
+        time.sleep(1)
+        response = client.chat.completions.create(**request)
+
+    choice = response.choices[0]
+    result = (choice.message.content or "").strip()
 
     print("AI response:", repr(result))
     print(f"Processing time: {time.time() - start:.2f} seconds")
     print("Completion tokens:", response.usage.completion_tokens)
 
+    if choice.finish_reason == "length":
+        raise ValueError("Response was cut off by the token limit. Raise max_completion_tokens.")
+
     if not result:
         raise ValueError("Groq returned an empty response.")
 
-    # Parse JSON response
     try:
-        # Handle accidental Markdown code fences
-        result = result.replace("```json", "").replace("```", "").strip()
-
-        data = json.loads(result)
-
-        # Validate coordinates
-        latitude = float(data["latitude"])
-        longitude = float(data["longitude"])
-
-        if not (-90 <= latitude <= 90):
-            raise ValueError("Invalid latitude returned by Groq.")
-
-        if not (-180 <= longitude <= 180):
-            raise ValueError("Invalid longitude returned by Groq.")
-
-        data["latitude"] = latitude
-        data["longitude"] = longitude
-
-        return data
-
-    except (json.JSONDecodeError, KeyError, TypeError) as e:
+        return _validate(_extract_json(result))
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
         raise ValueError(f"Could not parse Groq's JSON response: {result}") from e
