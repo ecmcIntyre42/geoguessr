@@ -3,9 +3,14 @@ import time
 import base64
 import json
 import re
+from tracemalloc import start
+from unittest import result
+from urllib import response
 
 from dotenv import load_dotenv
-from groq import Groq
+from groq import Groq, RateLimitError
+from httpcore import request
+from prompt_toolkit import choice
 
 load_dotenv()
 
@@ -198,28 +203,38 @@ def analyze_image(image_bytes):
         max_completion_tokens=3000,
         reasoning_effort="medium",
     )
-
-    # One retry for transient API errors
+# Handle Groq rate limits
     try:
         response = client.chat.completions.create(**request)
-    except Exception:
-        time.sleep(1)
-        response = client.chat.completions.create(**request)
+
+    except RateLimitError as e:
+        raise RuntimeError(
+        "Groq token limit reached. Try again after the limit resets."
+    ) from e
 
     choice = response.choices[0]
     result = (choice.message.content or "").strip()
 
     print("AI response:", repr(result))
     print(f"Processing time: {time.time() - start:.2f} seconds")
-    print("Completion tokens:", response.usage.completion_tokens)
+    usage = response.usage
+
+    print("Prompt tokens:", usage.prompt_tokens)
+    print("Completion tokens:", usage.completion_tokens)
+    print("Total tokens:", usage.total_tokens)
 
     if choice.finish_reason == "length":
-        raise ValueError("Response was cut off by the token limit. Raise max_completion_tokens.")
+        raise ValueError(
+        "Response was cut off by the token limit. Raise max_completion_tokens."
+    )
 
     if not result:
-        raise ValueError("Groq returned an empty response.")
+      raise ValueError("Groq returned an empty response.")
 
     try:
         return _validate(_extract_json(result))
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
-        raise ValueError(f"Could not parse Groq's JSON response: {result}") from e
+        raise ValueError(
+        f"Could not parse Groq's JSON response: {result}"
+    ) from e    
+    
