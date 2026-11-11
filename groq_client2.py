@@ -90,11 +90,12 @@ CONFIDENCE:
 Return ONLY a valid JSON object in this exact format:
 
 {
+    "reason": "Brief explanation of visible clues",
+    "alternative_countries": ["List of alternative countries considered"],
     "country": "Most likely country",
     "location": "Most likely city, region, or general area",
     "latitude": 0.0,
     "longitude": 0.0,
-    "reason": "Brief explanation of visible clues",
     "confidence": "High, Medium, or Low"
 }
 """
@@ -132,8 +133,8 @@ def analyze_image(image_bytes):
             }
         ],
         temperature=0,
-        max_completion_tokens=250,
-        reasoning_effort="none"
+        max_completion_tokens=1000,
+        reasoning_effort="medium"
     )
 
     result = response.choices[0].message.content.strip()

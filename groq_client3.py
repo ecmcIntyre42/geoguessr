@@ -134,6 +134,13 @@ Return one JSON object with these keys:
 - "confidence": exactly "High", "Medium", or "Low"
 
 Fill every key. Never return null. Output only the JSON object.
+
+OUTPUT REQUIREMENTS:
+- Keep reasoning concise.
+- Use 2-3 strongest geographic clues.
+- Do not repeat observations.
+- Return all required fields.
+- Avoid lengthy explanations.
 """
 
 REQUIRED_KEYS = ["reason","country", "location", "latitude", "longitude", "confidence"]
@@ -200,7 +207,7 @@ def analyze_image(image_bytes):
             }
         ],
         temperature=0,
-        max_completion_tokens=3000,
+        max_completion_tokens=2000,
         reasoning_effort="medium",
     )
 # Handle Groq rate limits
